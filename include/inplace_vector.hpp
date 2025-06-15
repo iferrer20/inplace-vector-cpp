@@ -59,9 +59,9 @@ struct InplaceVector {
 	}
 
 	template<typename... Args>
-	void emplace_back(Args&&... args) {
+	T& emplace_back(Args&&... args) {
 		assert(m_size < n_size);
-		new (data()+m_size++) T (std::forward<Args>(args)...);
+		return *(new (data()+m_size++) T (std::forward<Args>(args)...));
 	}
 
 	void pop_back() noexcept {
