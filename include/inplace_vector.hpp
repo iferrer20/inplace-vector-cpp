@@ -69,6 +69,10 @@ struct InplaceVector {
 		(data()+--m_size)->~T();
 	}
 
+	std::size_t size() const {
+		return m_size;
+	}
+
 	Iterator begin() {
 		return data();
 	}
