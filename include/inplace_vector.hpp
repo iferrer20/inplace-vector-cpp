@@ -6,6 +6,7 @@
 #include <utility>
 #include <stdexcept>
 #include <algorithm>
+#include <type_traits>
 #include <memory>
 
 template <typename e_type, std::size_t v_size>
@@ -75,43 +76,43 @@ struct InplaceVector {
 		return data()[index];
 	}
 
-	void erase(Iterator pos) noexcept {
-		erase(pos, pos+1);
+	Iterator erase(Iterator pos) {
+		return erase(pos, pos+1);
 	}
 
-	void erase(IteratorConst pos) noexcept {
-		erase(pos, pos+1);
+	Iterator erase(IteratorConst pos) {
+		return erase(pos, pos+1);
 	}
 
-	void erase(IteratorConst first, IteratorConst last) noexcept {
-		erase(const_cast<Iterator>(first), const_cast<Iterator>(last));
+	Iterator erase(IteratorConst first, IteratorConst last) {
+		return erase(const_cast<Iterator>(first), const_cast<Iterator>(last));
 	}
 
-	void erase(Iterator first, Iterator last) noexcept {
+	Iterator erase(Iterator first, Iterator last) noexcept(std::is_nothrow_copy_assignable_v<type>) {
 		assert(first >= begin() && first < end());
 		assert(last >= begin() && last <= end());
 
 		auto distance = last-first;
-		for (Iterator it = first; it != (end()-distance); ++it) {
-			*it = std::move(*(it+distance));
-		}
-
-		for (Iterator it = end()-distance; it != end(); ++it) {
-			it->~type();
-		}
+		std::move(first+distance, end(), first);
+		std::destroy(end()-distance, end());
 
 		m_size -= distance;
+
+		return end();
 	}
 
-	void push_back(type const& value) {
+	void push_back(type const& value) noexcept(std::is_nothrow_constructible_v<type, type const&>) {
 		assert(m_size < vector_size);
-		new (data()+m_size++) type (value);
+		new (data()+m_size) type (value);
+		m_size++;
 	}
 
 	template<typename... Args>
-	type& emplace_back(Args&&... args) {
+	type& emplace_back(Args&&... args) noexcept(std::is_nothrow_constructible_v<type, Args&&...>) {
 		assert(m_size < vector_size);
-		return *(new (data()+m_size++) type (std::forward<Args>(args)...));
+		type& ref = *(new (data()+m_size) type (std::forward<Args>(args)...));
+		m_size++;
+		return ref;
 	}
 
 	void pop_back() noexcept {
@@ -126,37 +127,37 @@ struct InplaceVector {
 		m_size = 0;
 	}
 
-	std::size_t size() const {
+	std::size_t size() const noexcept {
 		return m_size;
 	}
 
-	Iterator begin() {
+	Iterator begin() noexcept {
 		return data();
 	}
 
-	IteratorConst begin() const {
+	IteratorConst begin() const noexcept {
 		return data();
 	}
 
-	IteratorConst cbegin() const {
+	IteratorConst cbegin() const noexcept {
 		return begin();
 	}
 
-	Iterator end() {
+	Iterator end() noexcept {
 		return data()+m_size;
 	}
 
-	IteratorConst end() const {
+	IteratorConst end() const noexcept {
 		return data()+m_size;
 	}
 
-	IteratorConst cend() const {
+	IteratorConst cend() const noexcept {
 		return end();
 	}
 
 private:
-	alignas(type_size) char m_data[vector_size_b];
 	std::size_t m_size {};
+	alignas(type_size) char m_data[vector_size_b];
 };
 
 
