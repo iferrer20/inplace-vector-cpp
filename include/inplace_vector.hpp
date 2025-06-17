@@ -107,7 +107,7 @@ struct InplaceVector {
 		m_size++;
 	}
 
-	template<typename... Args>
+	template <typename... Args>
 	type& emplace_back(Args&&... args) noexcept(std::is_nothrow_constructible_v<type, Args&&...>) {
 		assert(m_size < vector_size);
 		type& ref = *(new (data()+m_size) type (std::forward<Args>(args)...));
