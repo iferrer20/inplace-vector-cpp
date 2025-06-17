@@ -121,9 +121,7 @@ struct InplaceVector {
 	}
 
 	void clear() noexcept {
-		for (auto it = begin(); it != end(); ++it) {
-			it->~type();
-		}
+		std::destroy(begin(), end());
 		m_size = 0;
 	}
 
