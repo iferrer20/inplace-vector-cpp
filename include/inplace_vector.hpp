@@ -23,6 +23,7 @@ struct InplaceVector {
 	using const_iterator = type const*;
 
 	InplaceVector(std::initializer_list<type> const& list) {
+		// Note: std::uninitialized_copy will destroy the copies if throws and won't assign m_size
 		std::uninitialized_copy(list.begin(), list.end(), data());
 		m_size = list.size();
 	}
@@ -42,7 +43,6 @@ struct InplaceVector {
 		std::copy(other.begin(), other.begin()+std::min(size(), other.size()), data());
 		if (other.size() > size()) std::uninitialized_copy(other.begin()+size(), other.begin()+other.size(), data());
 		else if (other.size() < size()) erase(begin()+other.size(), end());
-
 		m_size = other.size();
 		return *this;
 	}
@@ -88,11 +88,12 @@ struct InplaceVector {
 		return erase(const_cast<Iterator>(first), const_cast<Iterator>(last));
 	}
 
-	Iterator erase(Iterator first, Iterator last) noexcept(std::is_nothrow_copy_assignable_v<type>) {
+	Iterator erase(Iterator first, Iterator last) noexcept(std::is_nothrow_move_assignable_v<type>) {
 		assert(first >= begin() && first < end());
 		assert(last >= begin() && last <= end());
 
 		auto distance = last-first;
+		if (distance == 0) return end(); // Avoid unneeded moves
 		std::move(first+distance, end(), first);
 		std::destroy(end()-distance, end());
 
@@ -104,6 +105,12 @@ struct InplaceVector {
 	void push_back(type const& value) noexcept(std::is_nothrow_constructible_v<type, type const&>) {
 		assert(m_size < vector_size);
 		new (data()+m_size) type (value);
+		m_size++;
+	}
+
+	void push_back(type&& value) noexcept(std::is_nothrow_constructible_v<type, type const&>) {
+		assert(m_size < vector_size);
+		new (data()+m_size) type (std::move(value));
 		m_size++;
 	}
 
