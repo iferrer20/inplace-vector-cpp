@@ -12,17 +12,29 @@
 template <typename e_type, std::size_t v_size>
 struct InplaceVector {
 
-	static constexpr std::size_t type_size = sizeof(e_type);
-	static constexpr std::size_t vector_size = v_size;
-	static constexpr std::size_t vector_size_b = v_size * type_size;
-
 	using type = e_type;
 	using iterator = type*;
 	using Iterator = iterator;
 	using IteratorConst = type const*;
 	using const_iterator = type const*;
 
-	InplaceVector(std::initializer_list<type> const& list) {
+	static constexpr std::size_t type_size = sizeof(type);
+	static constexpr std::size_t vector_size = v_size;
+	static constexpr std::size_t vector_size_b = v_size * type_size;
+	static constexpr bool is_nothrow_copy_constructible = std::is_nothrow_copy_constructible_v<type>;
+	static constexpr bool is_nothrow_copy_assignable = std::is_nothrow_copy_assignable_v<type>;
+	static constexpr bool is_nothrow_move_constructible = std::is_nothrow_move_constructible_v<type>;
+	static constexpr bool is_nothrow_move_assignable = std::is_nothrow_move_assignable_v<type>;
+	static constexpr bool is_nothrow_constructible = std::is_nothrow_constructible_v<type>;
+
+	InplaceVector(std::size_t size, type const& value) noexcept(is_nothrow_copy_constructible) {
+		assert(size <= v_size);
+		std::uninitialized_fill(data(), data()+size, value);
+		m_size = size;
+	}
+
+	InplaceVector(std::initializer_list<type> const& list) noexcept(is_nothrow_copy_constructible) {
+		assert(list.size() <= v_size);
 		// Note: std::uninitialized_copy will destroy the copies if throws and won't assign m_size
 		std::uninitialized_copy(list.begin(), list.end(), data());
 		m_size = list.size();
@@ -30,7 +42,7 @@ struct InplaceVector {
 
 	InplaceVector() = default;
 
-	InplaceVector(InplaceVector const& other) {
+	InplaceVector(InplaceVector const& other) noexcept(is_nothrow_copy_constructible) {
 		std::uninitialized_copy(other.begin(), other.end(), data());
 		m_size = other.size();
 	}
@@ -39,7 +51,7 @@ struct InplaceVector {
 		clear();
 	}
 
-	InplaceVector& operator=(InplaceVector const& other) {
+	InplaceVector& operator=(InplaceVector const& other) noexcept(is_nothrow_copy_constructible && is_nothrow_copy_assignable) {
 		std::copy(other.begin(), other.begin()+std::min(size(), other.size()), data());
 		if (other.size() > size()) std::uninitialized_copy(other.begin()+size(), other.begin()+other.size(), data());
 		else if (other.size() < size()) erase(begin()+other.size(), end());
@@ -88,7 +100,7 @@ struct InplaceVector {
 		return erase(const_cast<Iterator>(first), const_cast<Iterator>(last));
 	}
 
-	Iterator erase(Iterator first, Iterator last) noexcept(std::is_nothrow_move_assignable_v<type>) {
+	Iterator erase(Iterator first, Iterator last) noexcept(is_nothrow_move_assignable) {
 		assert(first >= begin() && first < end());
 		assert(last >= begin() && last <= end());
 
@@ -102,13 +114,13 @@ struct InplaceVector {
 		return end();
 	}
 
-	void push_back(type const& value) noexcept(std::is_nothrow_constructible_v<type, type const&>) {
+	void push_back(type const& value) noexcept(is_nothrow_copy_constructible) {
 		assert(m_size < vector_size);
 		new (data()+m_size) type (value);
 		m_size++;
 	}
 
-	void push_back(type&& value) noexcept(std::is_nothrow_constructible_v<type, type const&>) {
+	void push_back(type&& value) noexcept(is_nothrow_move_constructible) {
 		assert(m_size < vector_size);
 		new (data()+m_size) type (std::move(value));
 		m_size++;
