@@ -174,7 +174,7 @@ struct InplaceVector {
 
 private:
 	std::size_t m_size {};
-	alignas(type_size) char m_data[vector_size_b];
+	alignas(alignof(type)) char m_data[vector_size_b];
 };
 
 
